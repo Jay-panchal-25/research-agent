@@ -15,6 +15,11 @@ def _now() -> datetime:
 
 
 def get_db():
+    """Return the lazily initialized MongoDB database handle.
+
+    Returns:
+        The configured ``AsyncMongoClient`` database instance.
+    """
     global _client
     if _client is None:
         _client = AsyncMongoClient(settings.mongodb_uri)
@@ -22,6 +27,7 @@ def get_db():
 
 
 async def init_indexes() -> None:
+    """Ensure required MongoDB collections and TTL/unique indexes exist."""
     db = get_db()
     await db.messages.create_index("message_id", unique=True)
     await db.messages.create_index("created_at", expireAfterSeconds=7 * 24 * 3600)
@@ -34,6 +40,14 @@ async def init_indexes() -> None:
 
 # ---------- webhook dedupe ----------
 async def mark_message_seen(message_id: str) -> bool:
+    """Record a message ID for deduplication.
+
+    Args:
+        message_id: Incoming WhatsApp message identifier.
+
+    Returns:
+        True if the message had not been seen before; False if duplicate.
+    """
     try:
         await get_db().messages.insert_one({"message_id": message_id, "created_at": _now()})
         return True
@@ -42,25 +56,59 @@ async def mark_message_seen(message_id: str) -> bool:
 
 
 async def unmark_message(message_id: str) -> None:
+    """Remove a message ID from the deduplication store so retries can reprocess it.
+
+    Args:
+        message_id: Incoming WhatsApp message identifier.
+    """
     await get_db().messages.delete_one({"message_id": message_id})
 
 
 # ---------- conversation state (per phone number) ----------
 async def get_conversation(phone: str) -> dict:
+    """Fetch stored conversation state for a phone number.
+
+    Args:
+        phone: User's phone number.
+
+    Returns:
+        Conversation document dict, or an empty dict if none exists.
+    """
     return await get_db().conversations.find_one({"phone": phone}) or {}
 
 
 async def update_conversation(phone: str, **fields) -> None:
+    """Upsert conversation state fields for a phone number.
+
+    Args:
+        phone: User's phone number.
+        **fields: Field names and values to set on the conversation document.
+    """
     await get_db().conversations.update_one({"phone": phone}, {"$set": fields}, upsert=True)
 
 
 async def unset_conversation(phone: str, *names: str) -> None:
-    await get_db().conversations.update_one({"phone": phone}, {"$unset": {n: "" for n in names}})
+    """Remove specified fields from a user's conversation document.
+
+    Args:
+        phone: User's phone number.
+        *names: Field names to unset.
+    """
+    await get_db().conversations.update_one({"phone": phone}, {"$unset": {name: "" for name in names}})
 
 
 async def try_start_job(phone: str, job_id: str) -> bool:
-    """One research job per user at a time. The same job id may re-acquire (ARQ retry after a crash).
-    Stale locks (>25 min) are ignored."""
+    """Acquire the per-user active-job lock (re-entrant for ARQ retries of the same job).
+
+    Stale locks older than 25 minutes are ignored.
+
+    Args:
+        phone: User's phone number.
+        job_id: Current job identifier.
+
+    Returns:
+        True if the lock was acquired; False if another active job holds it.
+    """
     cutoff = _now() - timedelta(minutes=25)
     try:
         await get_db().conversations.find_one_and_update(
@@ -75,36 +123,69 @@ async def try_start_job(phone: str, job_id: str) -> bool:
 
 
 async def finish_job(phone: str) -> None:
+    """Release the per-user active-job lock.
+
+    Args:
+        phone: User's phone number.
+    """
     await get_db().conversations.update_one({"phone": phone}, {"$set": {"running_since": None, "running_job": None}})
 
 
 async def check_and_incr_usage(phone: str, limit: int) -> bool:
+    """Increment the user's daily research count and verify it is within ``limit``.
+
+    Args:
+        phone: User's phone number.
+        limit: Maximum allowed research requests per UTC day.
+
+    Returns:
+        True if usage after incrementing is at or below ``limit``.
+    """
     day = _now().strftime("%Y-%m-%d")
-    doc = await get_db().usage.find_one_and_update(
+    document = await get_db().usage.find_one_and_update(
         {"phone": phone, "day": day},
         {"$inc": {"count": 1}, "$setOnInsert": {"created_at": _now()}},
         upsert=True,
         return_document=ReturnDocument.AFTER,
     )
-    return doc["count"] <= limit
+    return document["count"] <= limit
 
 
 # ---------- reports and evidence ----------
-async def save_report(doc: dict) -> None:
-    doc = {**doc, "created_at": _now()}
-    await get_db().reports.replace_one({"report_id": doc["report_id"]}, doc, upsert=True)
+async def save_report(document: dict) -> None:
+    """Insert or replace a generated research report document.
+
+    Args:
+        document: Report payload containing ``report_id`` and report fields.
+    """
+    document = {**document, "created_at": _now()}
+    await get_db().reports.replace_one({"report_id": document["report_id"]}, document, upsert=True)
 
 
 async def get_report(report_id: str) -> dict | None:
+    """Retrieve a saved research report by its ID.
+
+    Args:
+        report_id: Unique report identifier.
+
+    Returns:
+        Report document dict, or None if not found.
+    """
     return await get_db().reports.find_one({"report_id": report_id})
 
 
 async def save_evidence(items: list[dict]) -> None:
+    """Persist verified evidence items in MongoDB.
+
+    Args:
+        items: List of evidence dictionaries to insert.
+    """
     if items:
-        await get_db().evidence.insert_many([dict(e) for e in items])  # copies: insert_many adds _id
+        await get_db().evidence.insert_many([dict(item) for item in items])  # copies: insert_many adds _id
 
 
 async def close() -> None:
+    """Close the MongoDB client connection if open."""
     global _client
     if _client is not None:
         await _client.close()

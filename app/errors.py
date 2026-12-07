@@ -72,22 +72,22 @@ class WhatsAppError(AppError):
         return self.wa_code == 190 or self.status == 401
 
 
-def classify(exc: BaseException) -> AppError:
+def classify(error: BaseException) -> AppError:
     """Map any exception to an AppError so callers can log `code`/`detail` and message the user safely."""
-    if isinstance(exc, AppError):
-        return exc
-    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
-        return JobTimeoutError(f"{type(exc).__name__}: {exc}")
+    if isinstance(error, AppError):
+        return error
+    if isinstance(error, (asyncio.TimeoutError, TimeoutError)):
+        return JobTimeoutError(f"{type(error).__name__}: {error}")
     try:
         from pymongo.errors import PyMongoError
-        if isinstance(exc, PyMongoError):
-            return StoreError(f"MongoDB: {type(exc).__name__}: {str(exc)[:200]}", code="E_DB")
+        if isinstance(error, PyMongoError):
+            return StoreError(f"MongoDB: {type(error).__name__}: {str(error)[:200]}", code="E_DB")
     except ImportError:  # pragma: no cover
         pass
     try:
         from redis.exceptions import RedisError
-        if isinstance(exc, RedisError):
-            return StoreError(f"Redis: {type(exc).__name__}: {str(exc)[:200]}", code="E_QUEUE")
+        if isinstance(error, RedisError):
+            return StoreError(f"Redis: {type(error).__name__}: {str(error)[:200]}", code="E_QUEUE")
     except ImportError:  # pragma: no cover
         pass
-    return AppError(f"{type(exc).__name__}: {str(exc)[:300]}")
+    return AppError(f"{type(error).__name__}: {str(error)[:300]}")

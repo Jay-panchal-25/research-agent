@@ -1,17 +1,27 @@
+from app.utils.text import smart_truncate
+
 MAX_PAGES = 40
 
 
 def extract_pdf(data: bytes) -> tuple[str, str]:
-    """PDF bytes -> (title, text). Reads at most MAX_PAGES pages."""
+    """Extract the document title and text from PDF bytes (up to ``MAX_PAGES`` pages).
+
+    Args:
+        data: Raw PDF file bytes.
+
+    Returns:
+        Tuple of ``(title, extracted_text)``.
+    """
     import pymupdf
 
-    doc = pymupdf.open(stream=data, filetype="pdf")
+    document = pymupdf.open(stream=data, filetype="pdf")
     try:
-        title = (doc.metadata or {}).get("title") or ""
-        pages = [doc[i].get_text() for i in range(min(len(doc), MAX_PAGES))]
+        title = (document.metadata or {}).get("title") or ""
+        pages = [document[page_index].get_text() for page_index in range(min(len(document), MAX_PAGES))]
     finally:
-        doc.close()
+        document.close()
     text = "\n".join(pages)
     if not title:
-        title = next((ln.strip() for ln in text.splitlines() if len(ln.strip()) > 10), "PDF document")[:120]
+        fallback_line = next((line.strip() for line in text.splitlines() if len(line.strip()) > 10), "PDF document")
+        title = smart_truncate(fallback_line, 120)
     return title, text

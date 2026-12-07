@@ -13,6 +13,7 @@ from app.errors import AppError, classify
 from app.logging_config import setup_logging
 from app.routers import health, webhook
 from app.database import mongo
+from app.utils.response import error_response
 from app import worker as worker_module
 
 setup_logging(settings.log_level)
@@ -21,6 +22,11 @@ log = logging.getLogger("app.main")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Manage FastAPI startup and shutdown for Redis, MongoDB, and the in-process ARQ worker.
+
+    Args:
+        app: FastAPI application instance.
+    """
     try:
         app.state.arq = await create_pool(RedisSettings.from_dsn(settings.redis_url))
     except Exception:
@@ -60,14 +66,41 @@ app.include_router(webhook.router)
 
 
 @app.exception_handler(Exception)
-async def unhandled(request: Request, exc: Exception):
-    err = classify(exc)
-    log.error("Unhandled error on %s %s [%s]: %s", request.method, request.url.path, err.code, err.detail,
-              exc_info=exc)
-    return JSONResponse(status_code=500, content={"error": {"code": err.code, "message": err.user_message}})
+async def unhandled(request: Request, error: Exception):
+    """Handle unexpected exceptions and return a standardized error response.
+
+    Args:
+        request: Incoming FastAPI request.
+        error: Unhandled exception instance.
+
+    Returns:
+        ``JSONResponse`` containing an ``error_response`` payload.
+    """
+    classified_error = classify(error)
+    log.error(
+        "Unhandled error on %s %s [%s]: %s",
+        request.method,
+        request.url.path,
+        classified_error.code,
+        classified_error.detail,
+        exc_info=error,
+    )
+    return JSONResponse(
+        status_code=500,
+        content=error_response(classified_error.user_message, data={"code": classified_error.code}),
+    )
 
 
 @app.exception_handler(AppError)
-async def app_error(request: Request, exc: AppError):
-    log.error("%s on %s %s: %s", exc.code, request.method, request.url.path, exc.detail)
-    return JSONResponse(status_code=500, content={"error": {"code": exc.code, "message": exc.user_message}})
+async def app_error(request: Request, error: AppError):
+    """Handle application ``AppError`` exceptions and return a standardized error response.
+
+    Args:
+        request: Incoming FastAPI request.
+        error: Raised ``AppError`` instance.
+
+    Returns:
+        ``JSONResponse`` containing an ``error_response`` payload.
+    """
+    log.error("%s on %s %s: %s", error.code, request.method, request.url.path, error.detail)
+    return JSONResponse(status_code=500, content=error_response(error.user_message, data={"code": error.code}))

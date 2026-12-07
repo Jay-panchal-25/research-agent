@@ -6,82 +6,116 @@ import xml.etree.ElementTree as ET
 import httpx
 
 from app.config import settings
+from app.utils.text import smart_truncate
 
 log = logging.getLogger(__name__)
 HEADERS = {"User-Agent": "ResearchAgent/1.0 (academic search)"}
 
 
-async def _arxiv(c: httpx.AsyncClient, q: str, limit: int) -> list[dict]:
-    terms = " AND ".join(f"all:{w}" for w in re.findall(r"\w+", q)[:8])
-    r = await c.get("https://export.arxiv.org/api/query",
-                    params={"search_query": terms, "max_results": limit, "sortBy": "relevance"})
-    r.raise_for_status()
-    ns = {"a": "http://www.w3.org/2005/Atom"}
-    out = []
-    for e in ET.fromstring(r.content).findall("a:entry", ns):
-        title = " ".join((e.findtext("a:title", "", ns)).split())
-        abstract = " ".join((e.findtext("a:summary", "", ns)).split())
-        page = e.findtext("a:id", "", ns)
-        pdf = next((l.get("href") for l in e.findall("a:link", ns) if l.get("title") == "pdf"), None)
-        out.append({"title": title, "url": pdf or page, "snippet": f"[arXiv] {abstract[:250]}", "abstract": abstract})
-    return out
+async def _arxiv(client: httpx.AsyncClient, query: str, limit: int) -> list[dict]:
+    terms = " AND ".join(f"all:{word}" for word in re.findall(r"\w+", query)[:8])
+    response = await client.get(
+        "https://export.arxiv.org/api/query",
+        params={"search_query": terms, "max_results": limit, "sortBy": "relevance"},
+    )
+    response.raise_for_status()
+    namespaces = {"a": "http://www.w3.org/2005/Atom"}
+    results = []
+    for entry in ET.fromstring(response.content).findall("a:entry", namespaces):
+        title = " ".join((entry.findtext("a:title", "", namespaces)).split())
+        abstract = " ".join((entry.findtext("a:summary", "", namespaces)).split())
+        page_url = entry.findtext("a:id", "", namespaces)
+        pdf_url = next(
+            (link.get("href") for link in entry.findall("a:link", namespaces) if link.get("title") == "pdf"),
+            None,
+        )
+        results.append({
+            "title": title,
+            "url": pdf_url or page_url,
+            "snippet": f"[arXiv] {smart_truncate(abstract, 250)}",
+            "abstract": abstract,
+        })
+    return results
 
 
-async def _semantic_scholar(c: httpx.AsyncClient, q: str, limit: int) -> list[dict]:
-    r = await c.get("https://api.semanticscholar.org/graph/v1/paper/search",
-                    params={"query": q, "limit": limit, "fields": "title,abstract,url,year,openAccessPdf"})
-    if r.status_code == 429:
+async def _semantic_scholar(client: httpx.AsyncClient, query: str, limit: int) -> list[dict]:
+    response = await client.get(
+        "https://api.semanticscholar.org/graph/v1/paper/search",
+        params={"query": query, "limit": limit, "fields": "title,abstract,url,year,openAccessPdf"},
+    )
+    if response.status_code == 429:
         return []
-    r.raise_for_status()
-    out = []
-    for p in r.json().get("data", []):
-        url = (p.get("openAccessPdf") or {}).get("url") or p.get("url")
-        if not url or not p.get("title"):
+    response.raise_for_status()
+    results = []
+    for paper in response.json().get("data", []):
+        url = (paper.get("openAccessPdf") or {}).get("url") or paper.get("url")
+        if not url or not paper.get("title"):
             continue
-        abstract = p.get("abstract") or ""
-        out.append({"title": p["title"], "url": url,
-                    "snippet": f"[SemanticScholar {p.get('year')}] {abstract[:250]}", "abstract": abstract})
-    return out
+        abstract = paper.get("abstract") or ""
+        results.append({
+            "title": paper["title"],
+            "url": url,
+            "snippet": f"[SemanticScholar {paper.get('year')}] {smart_truncate(abstract, 250)}",
+            "abstract": abstract,
+        })
+    return results
 
 
-def _rebuild_abstract(inv: dict | None) -> str:
-    if not inv:
+def _rebuild_abstract(inverted_index: dict | None) -> str:
+    if not inverted_index:
         return ""
-    pos = {i: w for w, idxs in inv.items() for i in idxs}
-    return " ".join(pos[i] for i in sorted(pos))
+    positions = {index: word for word, indices in inverted_index.items() for index in indices}
+    return " ".join(positions[index] for index in sorted(positions))
 
 
-async def _openalex(c: httpx.AsyncClient, q: str, limit: int) -> list[dict]:
-    params = {"search": q, "per-page": limit,
-              "select": "id,title,publication_year,abstract_inverted_index,open_access,doi"}
+async def _openalex(client: httpx.AsyncClient, query: str, limit: int) -> list[dict]:
+    params = {
+        "search": query,
+        "per-page": limit,
+        "select": "id,title,publication_year,abstract_inverted_index,open_access,doi",
+    }
     if settings.openalex_email:
         params["mailto"] = settings.openalex_email
-    r = await c.get("https://api.openalex.org/works", params=params)
-    r.raise_for_status()
-    out = []
-    for w in r.json().get("results", []):
-        url = (w.get("open_access") or {}).get("oa_url") or w.get("doi") or w.get("id")
-        if not url or not w.get("title"):
+    response = await client.get("https://api.openalex.org/works", params=params)
+    response.raise_for_status()
+    results = []
+    for work in response.json().get("results", []):
+        url = (work.get("open_access") or {}).get("oa_url") or work.get("doi") or work.get("id")
+        if not url or not work.get("title"):
             continue
-        abstract = _rebuild_abstract(w.get("abstract_inverted_index"))
-        out.append({"title": w["title"], "url": url,
-                    "snippet": f"[OpenAlex {w.get('publication_year')}] {abstract[:250]}", "abstract": abstract})
-    return out
+        abstract = _rebuild_abstract(work.get("abstract_inverted_index"))
+        results.append({
+            "title": work["title"],
+            "url": url,
+            "snippet": f"[OpenAlex {work.get('publication_year')}] {smart_truncate(abstract, 250)}",
+            "abstract": abstract,
+        })
+    return results
 
 
 async def academic_search(query: str, limit: int = 4) -> list[dict]:
-    """arXiv + Semantic Scholar + OpenAlex in parallel. Failures of one source are ignored."""
-    async with httpx.AsyncClient(timeout=15, headers=HEADERS) as c:
+    """Search arXiv, Semantic Scholar, and OpenAlex in parallel, ignoring individual source failures.
+
+    Args:
+        query: Search query string.
+        limit: Maximum number of results to request per source.
+
+    Returns:
+        Deduplicated list of paper metadata dictionaries with ``title``, ``url``, ``snippet``, and ``abstract``.
+    """
+    async with httpx.AsyncClient(timeout=15, headers=HEADERS) as client:
         results = await asyncio.gather(
-            _arxiv(c, query, limit), _semantic_scholar(c, query, limit), _openalex(c, query, limit),
+            _arxiv(client, query, limit),
+            _semantic_scholar(client, query, limit),
+            _openalex(client, query, limit),
             return_exceptions=True,
         )
     merged, seen = [], set()
-    for res in results:
-        if isinstance(res, Exception):
-            log.warning("academic source failed: %s", str(res)[:120])
+    for result in results:
+        if isinstance(result, Exception):
+            log.warning("academic source failed: %s", str(result)[:120])
             continue
-        for item in res:
+        for item in result:
             key = re.sub(r"\W+", "", item["title"].lower())
             if key and key not in seen:
                 seen.add(key)

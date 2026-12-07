@@ -70,23 +70,23 @@ def _font() -> str:
                 )
                 _font_name = "ReportFont"
                 return _font_name
-            except Exception as e:  # noqa: BLE001
-                log.warning("Could not load font %s: %s", regular, e)
+            except Exception as error:  # noqa: BLE001
+                log.warning("Could not load font %s: %s", regular, error)
     _font_name = "Helvetica"
     return _font_name
 
 
-def _clean_text(s: str) -> str:
+def _clean_text(text: str) -> str:
     """Clean typography and strip emojis so PDF fonts don't produce null bytes or broken squares."""
-    s = _EMOJI_RE.sub("", s)
-    for k, v in _SMART.items():
-        s = s.replace(k, v)
-    return s.strip()
+    text = _EMOJI_RE.sub("", text)
+    for smart_char, replacement in _SMART.items():
+        text = text.replace(smart_char, replacement)
+    return text.strip()
 
 
-def _format_inline(s: str) -> str:
+def _format_inline(text: str) -> str:
     """Convert markdown bold/italic/links to ReportLab XML tags."""
-    clean = _clean_text(s)
+    clean = _clean_text(text)
     escaped = escape(clean)
     # Bold: **text** or __text__
     escaped = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escaped)
@@ -163,8 +163,19 @@ def _build_canvas_class(title: str, font: str):
     return NumberedCanvas
 
 
-def markdown_to_pdf_bytes(title: str, md: str) -> bytes:
-    """Render structured research markdown into an executive PDF with ReportLab. Raises ReportError."""
+def markdown_to_pdf_bytes(title: str, markdown: str) -> bytes:
+    """Render structured research markdown into an executive PDF using ReportLab.
+
+    Args:
+        title: Document title displayed on the cover header and running headers.
+        markdown: Full cited markdown report content.
+
+    Returns:
+        Generated PDF file bytes.
+
+    Raises:
+        ReportError: If PDF generation fails.
+    """
     try:
         from reportlab.lib import colors
         from reportlab.lib.pagesizes import A4
@@ -190,9 +201,9 @@ def markdown_to_pdf_bytes(title: str, md: str) -> bytes:
             "ref_item": ParagraphStyle("ref_item", parent=base, fontSize=8.5, leading=12.5, textColor=colors.HexColor(C_TEXT), spaceAfter=4),
         }
 
-        buf = BytesIO()
+        buffer = BytesIO()
         doc = SimpleDocTemplate(
-            buf,
+            buffer,
             pagesize=A4,
             leftMargin=1.8 * cm,
             rightMargin=1.8 * cm,
@@ -212,16 +223,16 @@ def markdown_to_pdf_bytes(title: str, md: str) -> bytes:
         story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor(C_ACCENT), spaceAfter=14))
 
         # 2. Process Markdown Content
-        lines = md.splitlines()
+        lines = markdown.splitlines()
         first_h1_skipped = False
         in_exec_summary = False
         exec_summary_paragraphs = []
         in_references = False
 
-        i = 0
-        while i < len(lines):
-            raw = lines[i].strip()
-            i += 1
+        line_index = 0
+        while line_index < len(lines):
+            raw = lines[line_index].strip()
+            line_index += 1
 
             if not raw:
                 continue
@@ -242,8 +253,8 @@ def markdown_to_pdf_bytes(title: str, md: str) -> bytes:
                 # Flush executive summary card if we were in one
                 if in_exec_summary:
                     card_content = [Paragraph("<b>EXECUTIVE SUMMARY</b>", styles["card_title"]), Spacer(1, 4)]
-                    for p in exec_summary_paragraphs:
-                        card_content.append(Paragraph(_format_inline(p), styles["card_body"]))
+                    for paragraph in exec_summary_paragraphs:
+                        card_content.append(Paragraph(_format_inline(paragraph), styles["card_body"]))
                         card_content.append(Spacer(1, 4))
                     card_table = Table([[card_content]], colWidths=[doc.width])
                     card_table.setStyle(TableStyle([
@@ -317,8 +328,8 @@ def markdown_to_pdf_bytes(title: str, md: str) -> bytes:
         # If executive summary was at the end or not closed
         if in_exec_summary and exec_summary_paragraphs:
             card_content = [Paragraph("<b>EXECUTIVE SUMMARY</b>", styles["card_title"]), Spacer(1, 4)]
-            for p in exec_summary_paragraphs:
-                card_content.append(Paragraph(_format_inline(p), styles["card_body"]))
+            for paragraph in exec_summary_paragraphs:
+                card_content.append(Paragraph(_format_inline(paragraph), styles["card_body"]))
                 card_content.append(Spacer(1, 4))
             card_table = Table([[card_content]], colWidths=[doc.width])
             card_table.setStyle(TableStyle([
@@ -335,7 +346,7 @@ def markdown_to_pdf_bytes(title: str, md: str) -> bytes:
 
         canvas_maker = _build_canvas_class(title, font)
         doc.build(story, canvasmaker=canvas_maker)
-        return buf.getvalue()
+        return buffer.getvalue()
 
-    except Exception as e:  # noqa: BLE001
-        raise ReportError(f"PDF build failed: {type(e).__name__}: {str(e)[:200]}") from e
+    except Exception as error:  # noqa: BLE001
+        raise ReportError(f"PDF build failed: {type(error).__name__}: {str(error)[:200]}") from error

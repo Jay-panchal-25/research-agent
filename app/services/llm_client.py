@@ -6,45 +6,45 @@ import re
 import litellm
 from pydantic import BaseModel, ValidationError
 
-from app.services.budget import get_budget
+from app.utils.budget import get_budget
 from app.config import settings
 from app.errors import LLMError
-from app.services.text import extract_json
+from app.utils.text import extract_json
 
 log = logging.getLogger(__name__)
 litellm.suppress_debug_info = True
 litellm.drop_params = True
 
-_sem = asyncio.Semaphore(settings.llm_concurrency)
-_NO_RETRY = tuple(getattr(litellm, n) for n in
+_semaphore = asyncio.Semaphore(settings.llm_concurrency)
+_NO_RETRY = tuple(getattr(litellm, name) for name in
                   ("BadRequestError", "AuthenticationError", "NotFoundError", "PermissionDeniedError")
-                  if hasattr(litellm, n))
+                  if hasattr(litellm, name))
 
 
 def _roles() -> dict[str, str]:
     return {"fast": settings.model_fast, "main": settings.model_main, "strong": settings.model_strong}
 
 
-def _retry_after(msg: str) -> float | None:
-    m = re.search(r"try again in (?:(\d+)m)?(\d+(?:\.\d+)?)(ms|s)", msg)
-    if not m:
+def _retry_after(message: str) -> float | None:
+    match = re.search(r"try again in (?:(\d+)m)?(\d+(?:\.\d+)?)(ms|s)", message)
+    if not match:
         return None
-    secs = float(m.group(2)) / (1000 if m.group(3) == "ms" else 1)
-    return secs + (int(m.group(1)) * 60 if m.group(1) else 0)
+    seconds = float(match.group(2)) / (1000 if match.group(3) == "ms" else 1)
+    return seconds + (int(match.group(1)) * 60 if match.group(1) else 0)
 
 
-def _track(job_id: str | None, resp) -> None:
+def _track(job_id: str | None, response) -> None:
     if not job_id:
         return
-    b = get_budget(job_id)
-    b.llm_calls += 1
-    usage = getattr(resp, "usage", None)
-    b.tokens += int(getattr(usage, "total_tokens", 0) or 0)
+    budget = get_budget(job_id)
+    budget.llm_calls += 1
+    usage = getattr(response, "usage", None)
+    budget.tokens += int(getattr(usage, "total_tokens", 0) or 0)
 
 
-def _is_json_validation_error(e: Exception) -> bool:
-    msg = str(e).lower()
-    return "json_validate_failed" in msg or "failed to generate json" in msg or "failed to validate json" in msg
+def _is_json_validation_error(error: Exception) -> bool:
+    message = str(error).lower()
+    return "json_validate_failed" in message or "failed to generate json" in message or "failed to validate json" in message
 
 
 async def complete(
@@ -58,10 +58,24 @@ async def complete(
     temperature: float = 0.2,
     job_id: str | None = None,
 ) -> str:
-    """One chat completion with retries, rate-limit backoff and model fallback."""
+    """Execute one chat completion with retries, rate-limit backoff, and model fallback.
+
+    Args:
+        role: Logical model tier (``"fast"``, ``"main"``, or ``"strong"``).
+        system: System prompt text.
+        user: User prompt text.
+        json_mode: Request JSON object output when ``json_schema`` is omitted.
+        json_schema: Optional Pydantic model class used for structured JSON output.
+        max_tokens: Maximum tokens to generate.
+        temperature: Sampling temperature.
+        job_id: Optional job ID for tracking LLM calls and token usage in the budget.
+
+    Returns:
+        Generated response content string.
+    """
     fallback_defaults = ["groq/llama-3.3-70b-versatile", "groq/llama-3.1-8b-instant"] if settings.groq_api_key else []
     models = list(dict.fromkeys([_roles()[role], settings.model_fallback] + fallback_defaults))
-    last_err: Exception | None = None
+    last_error: Exception | None = None
     for model in models:
         for attempt in range(settings.llm_retries):
             kwargs = dict(
@@ -92,33 +106,33 @@ async def complete(
             elif json_mode:
                 kwargs["response_format"] = {"type": "json_object"}
             try:
-                async with _sem:
-                    resp = await litellm.acompletion(**kwargs)
-                _track(job_id, resp)
-                return resp.choices[0].message.content or ""
-            except litellm.RateLimitError as e:
-                last_err = e
-                wait = _retry_after(str(e)) or 2 ** (attempt + 1)
+                async with _semaphore:
+                    response = await litellm.acompletion(**kwargs)
+                _track(job_id, response)
+                return response.choices[0].message.content or ""
+            except litellm.RateLimitError as error:
+                last_error = error
+                wait = _retry_after(str(error)) or 2 ** (attempt + 1)
                 log.warning("Rate limited on %s (wait %.1fs)", model, wait)
                 if wait > 45 or attempt == settings.llm_retries - 1:
                     break  # try the fallback model if wait is too long or retries exhausted
                 await asyncio.sleep(wait + 0.5)
-            except Exception as e:  # noqa: BLE001
-                last_err = e
-                log.warning("LLM error on %s: %s", model, str(e)[:200])
-                if _is_json_validation_error(e):
+            except Exception as error:  # noqa: BLE001
+                last_error = error
+                log.warning("LLM error on %s: %s", model, str(error)[:200])
+                if _is_json_validation_error(error):
                     # json_validate_failed is a model generation failure, not an invalid API key
                     if kwargs.get("response_format", {}).get("type") == "json_schema":
                         log.info("Retrying with json_object mode for %s", model)
                         kwargs["response_format"] = {"type": "json_object"}
                     await asyncio.sleep(1)
                     continue
-                if _NO_RETRY and isinstance(e, _NO_RETRY):
+                if _NO_RETRY and isinstance(error, _NO_RETRY):
                     log.error("Non-retryable LLM error on %s (check the API key and model name): %s",
-                              model, str(e)[:200])
+                              model, str(error)[:200])
                     break
                 await asyncio.sleep(2**attempt)
-    raise LLMError(f"All models failed: {str(last_err)[:200]}")
+    raise LLMError(f"All models failed: {str(last_error)[:200]}")
 
 
 async def complete_json(
@@ -130,17 +144,33 @@ async def complete_json(
     job_id: str | None = None,
     max_tokens: int = 1200,
 ) -> BaseModel:
-    """Ask for JSON, validate with Pydantic, retry once with the error message."""
-    err = ""
-    sys_prompt = system
-    if "json" not in sys_prompt.lower():
-        sys_prompt = f"{sys_prompt}\n\nReturn a valid JSON object matching the requested schema."
+    """Request JSON from the LLM, validate against ``schema``, and retry once on parse error.
+
+    Args:
+        role: Logical model tier (``"fast"``, ``"main"``, or ``"strong"``).
+        system: System prompt text.
+        user: User prompt text.
+        schema: Pydantic model class to validate the JSON response against.
+        job_id: Optional job ID for budget accounting.
+        max_tokens: Maximum tokens to generate.
+
+    Returns:
+        Validated instance of ``schema``.
+    """
+    error_message = ""
+    system_prompt = system
+    if "json" not in system_prompt.lower():
+        system_prompt = f"{system_prompt}\n\nReturn a valid JSON object matching the requested schema."
     for _ in range(2):
-        prompt = user if not err else f"{user}\n\nYour previous reply was invalid ({err}). Reply with valid JSON only."
-        raw = await complete(role, sys_prompt, prompt, json_schema=schema, max_tokens=max_tokens,
+        prompt = (
+            user
+            if not error_message
+            else f"{user}\n\nYour previous reply was invalid ({error_message}). Reply with valid JSON only."
+        )
+        raw = await complete(role, system_prompt, prompt, json_schema=schema, max_tokens=max_tokens,
                              temperature=0.0, job_id=job_id)
         try:
             return schema.model_validate(extract_json(raw))
-        except (ValueError, ValidationError, json.JSONDecodeError) as e:
-            err = str(e)[:150]
-    raise LLMError(f"Invalid JSON from model: {err}")
+        except (ValueError, ValidationError, json.JSONDecodeError) as error:
+            error_message = str(error)[:150]
+    raise LLMError(f"Invalid JSON from model: {error_message}")

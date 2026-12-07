@@ -1,4 +1,4 @@
-from app.models.research import (
+from app.model.research import (
     Action,
     CritiqueOut,
     ExtractItem,
@@ -10,7 +10,7 @@ from app.models.research import (
     Verdict,
     VerifyOut,
 )
-from app.models.whatsapp import (
+from app.model.whatsapp import (
     WAChange,
     WAEntry,
     WAMessage,

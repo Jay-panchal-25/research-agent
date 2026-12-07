@@ -35,4 +35,9 @@ class WebhookPayload(BaseModel):
     entry: list[WAEntry] = []
 
     def all_messages(self) -> list[WAMessage]:
-        return [m for e in self.entry for c in e.changes for m in c.value.messages]
+        return [
+            message
+            for entry in self.entry
+            for change in entry.changes
+            for message in change.value.messages
+        ]

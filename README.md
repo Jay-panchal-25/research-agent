@@ -47,26 +47,39 @@ Research Controller (Pure Async Python Pipeline)
 ```
 research-agent/
 ├── app/
-│   ├── controllers/          # Business logic & pipeline orchestration
-│   │   ├── research_controller.py
+│   ├── controller/           # Business logic & pipeline orchestration
+│   │   ├── pipeline.py       # Main orchestrator (Router -> ... -> Deliver)
+│   │   ├── router_step.py    # Intent & depth classification
+│   │   ├── planner_step.py   # Query decomposition into sub-questions
+│   │   ├── researcher_step.py# Parallel search, fetch & claim extraction
+│   │   ├── critic_step.py    # Evidence sufficiency & gap analysis
+│   │   ├── verifier_step.py  # Batch claim-vs-quote verification
+│   │   ├── writer_step.py    # Report & WhatsApp summary synthesis
 │   │   └── webhook_controller.py
 │   ├── database/             # Storage & Vector database clients
 │   │   ├── mongo.py          # MongoDB conversation & report storage
 │   │   └── qdrant.py         # Qdrant vector database client
-│   ├── models/               # Domain data models & Pydantic schemas
+│   ├── model/                # Domain data models & Pydantic schemas
 │   │   ├── research.py
 │   │   └── whatsapp.py
-│   ├── prompts/              # Prompt templates (chat, planner, summary, writer)
 │   ├── routers/              # FastAPI HTTP endpoints
 │   │   ├── health.py
 │   │   └── webhook.py
-│   ├── services/             # Core capabilities (LLM, embeddings, PDF generator)
+│   ├── services/             # External API clients & research tools
 │   │   ├── tools/            # Web & academic search, page fetching, safety guards
+│   │   ├── embedding_client.py# Embedding API client with rate-limit backoff
+│   │   ├── llm_client.py     # LiteLLM client with auto-fallbacks
+│   │   └── whatsapp_client.py# WhatsApp Cloud API client
+│   ├── utils/                # Pure helpers, PDF builder & prompt templates
+│   │   ├── prompts/          # Markdown prompt templates (.md)
 │   │   ├── budget.py         # Deadline & resource usage tracking
-│   │   ├── llm.py            # LiteLLM client with auto-fallbacks
+│   │   ├── cache.py          # In-memory TTL cache
+│   │   ├── prompt.py         # Markdown prompt template renderer
 │   │   ├── report.py         # Executive PDF compiler (ReportLab)
-│   │   └── whatsapp.py       # WhatsApp Cloud API client
+│   │   ├── response.py       # Standard API success/error response builders
+│   │   └── text.py           # Text normalization, citations & smart truncation
 │   ├── config.py             # Settings & environment configuration
+│   ├── errors.py             # Application error hierarchy & classifier
 │   ├── logging_config.py     # Clean structured logging with filename & line numbers
 │   ├── main.py               # FastAPI app & in-process ARQ worker
 │   └── worker.py             # Standalone ARQ worker settings

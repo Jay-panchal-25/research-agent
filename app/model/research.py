@@ -39,8 +39,8 @@ class ResearcherInput(TypedDict):
     sub_question: str
 
 
-def _lower(v):
-    return v.strip().lower() if isinstance(v, str) else v
+def _normalize_lowercase(value):
+    return value.strip().lower() if isinstance(value, str) else value
 
 
 class RouterOut(BaseModel):
@@ -50,8 +50,8 @@ class RouterOut(BaseModel):
 
     @field_validator("intent", "depth", mode="before")
     @classmethod
-    def lower_enums(cls, v):
-        return _lower(v)
+    def lower_enums(cls, value):
+        return _normalize_lowercase(value)
 
 
 class PlanOut(BaseModel):
@@ -66,15 +66,15 @@ class Action(BaseModel):
 
     @field_validator("action", mode="before")
     @classmethod
-    def lower_action(cls, v):
-        return _lower(v)
+    def lower_action(cls, value):
+        return _normalize_lowercase(value)
 
     @field_validator("urls", mode="before")
     @classmethod
-    def urls_to_list(cls, v):
-        if isinstance(v, str):
-            return [v]
-        return v or []
+    def urls_to_list(cls, value):
+        if isinstance(value, str):
+            return [value]
+        return value or []
 
 
 class ExtractItem(BaseModel):
@@ -100,8 +100,8 @@ class Verdict(BaseModel):
 
     @field_validator("verdict", mode="before")
     @classmethod
-    def lower_verdict(cls, v):
-        return _lower(v)
+    def lower_verdict(cls, value):
+        return _normalize_lowercase(value)
 
 
 class VerifyOut(BaseModel):

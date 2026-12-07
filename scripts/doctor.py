@@ -24,15 +24,15 @@ async def main() -> int:
     loop = asyncio.get_running_loop()
     orig_handler = loop.get_exception_handler()
 
-    def _handler(loop, context):
-        msg = context.get("message", "")
-        exc = context.get("exception")
-        if "SSL" in msg or (exc and "Event loop is closed" in str(exc)):
+    def _handler(event_loop, context):
+        message = context.get("message", "")
+        exception = context.get("exception")
+        if "SSL" in message or (exception and "Event loop is closed" in str(exception)):
             return
         if orig_handler:
-            orig_handler(loop, context)
+            orig_handler(event_loop, context)
         else:
-            loop.default_exception_handler(context)
+            event_loop.default_exception_handler(context)
 
     loop.set_exception_handler(_handler)
     report(bool(settings.allowed_numbers_set), "ALLOWED_NUMBERS set", "empty = the bot ignores everyone")
@@ -46,53 +46,61 @@ async def main() -> int:
         await pool.ping()
         await pool.aclose()
         report(True, "Redis", settings.redis_url)
-    except Exception as e:  # noqa: BLE001
-        report(False, "Redis", f"{type(e).__name__}: {str(e)[:100]}  (run: docker compose up -d)")
+    except Exception as error:  # noqa: BLE001
+        report(False, "Redis", f"{type(error).__name__}: {str(error)[:100]}  (run: docker compose up -d)")
 
     try:
-        from app.store import mongo
+        from app.database import mongo
         await mongo.get_db().command("ping")
         await mongo.close()
         report(True, "MongoDB", settings.mongodb_uri.split("@")[-1])
-    except Exception as e:  # noqa: BLE001
-        report(False, "MongoDB", f"{type(e).__name__}: {str(e)[:100]}")
+    except Exception as error:  # noqa: BLE001
+        report(False, "MongoDB", f"{type(error).__name__}: {str(error)[:100]}")
 
     try:
-        from app.store import qdrant
+        from app.database import qdrant
         await qdrant.client().get_collections()
         await qdrant.close()
         report(True, "Qdrant", settings.qdrant_url)
-    except Exception as e:  # noqa: BLE001
-        report(False, "Qdrant", f"{type(e).__name__}: {str(e)[:100]}")
+    except Exception as error:  # noqa: BLE001
+        report(False, "Qdrant", f"{type(error).__name__}: {str(error)[:100]}")
 
     try:
-        from app.services import llm
+        from app.services import llm_client
         for role in ("fast", "main", "strong"):
-            out = await llm.complete(role, "Reply with the single word OK.", "ping", max_tokens=5)
-            report(True, f"LLM role '{role}'", f"{getattr(settings, 'model_' + role)} -> {out.strip()[:20]!r}")
-    except Exception as e:  # noqa: BLE001
-        report(False, "LLM (Groq via LiteLLM)", f"{type(e).__name__}: {str(e)[:150]}")
+            output = await llm_client.complete(role, "Reply with the single word OK.", "ping", max_tokens=5)
+            report(True, f"LLM role '{role}'", f"{getattr(settings, 'model_' + role)} -> {output.strip()[:20]!r}")
+    except Exception as error:  # noqa: BLE001
+        report(False, "LLM (Groq via LiteLLM)", f"{type(error).__name__}: {str(error)[:150]}")
 
     try:
-        from app.services import embeddings
-        dim = len((await embeddings.embed(["ping"]))[0])
-        report(True, "Embedding API", f"{settings.embedding_model} -> dimension {dim}")
-    except Exception as e:  # noqa: BLE001
-        report(False, "Embedding API", f"{type(e).__name__}: {str(e)[:150]}")
+        from app.services import embedding_client
+        dimension = len((await embedding_client.embed(["ping"]))[0])
+        report(True, "Embedding API", f"{settings.embedding_model} -> dimension {dimension}")
+    except Exception as error:  # noqa: BLE001
+        report(False, "Embedding API", f"{type(error).__name__}: {str(error)[:150]}")
 
     try:
         url = f"https://graph.facebook.com/{settings.wa_api_version}/{settings.wa_phone_number_id}"
-        async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.get(url, params={"fields": "display_phone_number"},
-                            headers={"Authorization": f"Bearer {settings.wa_access_token}"})
-        if r.status_code == 200:
-            report(True, "WhatsApp token + phone number id", r.json().get("display_phone_number", ""))
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.get(url, params={"fields": "display_phone_number"},
+                                        headers={"Authorization": f"Bearer {settings.wa_access_token}"})
+        if response.status_code == 200:
+            report(True, "WhatsApp token + phone number id", response.json().get("display_phone_number", ""))
         else:
-            err = r.json().get("error", {}) if r.headers.get("content-type", "").startswith("application/json") else {}
-            hint = "token expired/invalid: generate a new one" if err.get("code") == 190 else err.get("message", r.text[:100])
-            report(False, "WhatsApp token + phone number id", f"HTTP {r.status_code}: {hint}")
-    except Exception as e:  # noqa: BLE001
-        report(False, "WhatsApp Graph API", f"{type(e).__name__}: {str(e)[:100]}")
+            error_info = (
+                response.json().get("error", {})
+                if response.headers.get("content-type", "").startswith("application/json")
+                else {}
+            )
+            hint = (
+                "token expired/invalid: generate a new one"
+                if error_info.get("code") == 190
+                else error_info.get("message", response.text[:100])
+            )
+            report(False, "WhatsApp token + phone number id", f"HTTP {response.status_code}: {hint}")
+    except Exception as error:  # noqa: BLE001
+        report(False, "WhatsApp Graph API", f"{type(error).__name__}: {str(error)[:100]}")
 
     # small sleep to allow open SSL transports to cleanly shut down on Windows
     await asyncio.sleep(0.25)

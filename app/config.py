@@ -59,9 +59,15 @@ class Settings(BaseSettings):
 
     @property
     def allowed_numbers_set(self) -> set[str]:
-        return {n.strip().lstrip("+") for n in self.allowed_numbers.split(",") if n.strip()}
+        """Parse ``allowed_numbers`` into a normalized set of phone numbers without leading ``+``."""
+        return {number.strip().lstrip("+") for number in self.allowed_numbers.split(",") if number.strip()}
 
     def require_worker_keys(self) -> None:
+        """Validate that required LLM and embedding API keys are configured.
+
+        Raises:
+            ConfigError: If any required worker environment variable is missing.
+        """
         missing = []
         if not self.groq_api_key:
             missing.append("GROQ_API_KEY")

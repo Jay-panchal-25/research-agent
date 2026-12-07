@@ -6,7 +6,7 @@ from urllib.parse import urljoin
 import httpx
 
 from app.errors import FetchError
-from app.services.cache import TTLCache
+from app.utils.cache import TTLCache
 from app.services.tools.pdf_reader import extract_pdf
 from app.services.tools.safety import check_url_shape, is_public_ip
 
@@ -17,16 +17,23 @@ _cache = TTLCache(ttl=3600, max_items=60)
 
 
 async def assert_public(url: str) -> None:
-    """SSRF guard: every hop must resolve only to public IPs."""
+    """Validate that a URL resolves strictly to public IP addresses (SSRF guard).
+
+    Args:
+        url: Target URL to validate.
+
+    Raises:
+        FetchError: If the URL is malformed, fails DNS resolution, or resolves to a non-public IP.
+    """
     try:
         host, port = check_url_shape(url)
-    except ValueError as e:
-        raise FetchError(str(e)) from e
+    except ValueError as error:
+        raise FetchError(str(error)) from error
     try:
         infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except socket.gaierror as e:
-        raise FetchError("DNS lookup failed") from e
-    if not infos or not all(is_public_ip(i[4][0]) for i in infos):
+    except socket.gaierror as error:
+        raise FetchError("DNS lookup failed") from error
+    if not infos or not all(is_public_ip(info[4][0]) for info in infos):
         raise FetchError("blocked: address is not public")
 
 
@@ -44,7 +51,17 @@ def _extract_html(html: str) -> tuple[str, str]:
 
 
 async def fetch(url: str) -> dict:
-    """Download a page/PDF safely and return {url, title, text}. Raises FetchError."""
+    """Safely download and extract readable text from an HTML page or PDF URL.
+
+    Args:
+        url: Target HTTP or HTTPS URL.
+
+    Returns:
+        Dictionary containing ``url``, ``title``, and extracted ``text``.
+
+    Raises:
+        FetchError: If SSRF checks fail, the request errors, or no readable text is found.
+    """
     cached = _cache.get(url)
     if cached:
         return cached
@@ -58,33 +75,33 @@ async def fetch(url: str) -> dict:
             current = url
             for _ in range(MAX_REDIRECTS + 1):
                 await assert_public(current)
-                async with client.stream("GET", current) as r:
-                    if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
-                        current = urljoin(current, r.headers["location"])
+                async with client.stream("GET", current) as response:
+                    if response.status_code in (301, 302, 303, 307, 308) and response.headers.get("location"):
+                        current = urljoin(current, response.headers["location"])
                         continue
-                    if r.status_code >= 400:
-                        raise FetchError(f"HTTP {r.status_code}")
-                    ctype = r.headers.get("content-type", "").lower()
+                    if response.status_code >= 400:
+                        raise FetchError(f"HTTP {response.status_code}")
+                    content_type = response.headers.get("content-type", "").lower()
                     data = bytearray()
-                    async for part in r.aiter_bytes():
+                    async for part in response.aiter_bytes():
                         data.extend(part)
                         if len(data) > MAX_BYTES:
                             break
                 break
             else:
                 raise FetchError("too many redirects")
-    except httpx.HTTPError as e:
-        raise FetchError(f"{type(e).__name__}: {str(e)[:100]}") from e
+    except httpx.HTTPError as error:
+        raise FetchError(f"{type(error).__name__}: {str(error)[:100]}") from error
 
     body = bytes(data)
-    is_pdf = "pdf" in ctype or current.lower().split("?")[0].endswith(".pdf") or body[:5] == b"%PDF-"
+    is_pdf = "pdf" in content_type or current.lower().split("?")[0].endswith(".pdf") or body[:5] == b"%PDF-"
     try:
         if is_pdf:
             title, text = await asyncio.to_thread(extract_pdf, body)
         else:
             title, text = await asyncio.to_thread(_extract_html, body.decode("utf-8", errors="ignore"))
-    except Exception as e:  # noqa: BLE001
-        raise FetchError(f"parse error: {str(e)[:100]}") from e
+    except Exception as error:  # noqa: BLE001
+        raise FetchError(f"parse error: {str(error)[:100]}") from error
     text = text.strip()
     if len(text) < 200:
         raise FetchError("no readable text")

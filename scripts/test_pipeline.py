@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import settings
-from app.controllers import research_controller
+from app.controller import pipeline
 from app.database import mongo, qdrant
 from app.logging_config import setup_logging
 
@@ -17,15 +17,15 @@ async def main():
     loop = asyncio.get_running_loop()
     orig_handler = loop.get_exception_handler()
 
-    def _handler(loop, context):
-        msg = context.get("message", "")
-        exc = context.get("exception")
-        if "SSL" in msg or (exc and "Event loop is closed" in str(exc)):
+    def _handler(event_loop, context):
+        message = context.get("message", "")
+        exception = context.get("exception")
+        if "SSL" in message or (exception and "Event loop is closed" in str(exception)):
             return
         if orig_handler:
-            orig_handler(loop, context)
+            orig_handler(event_loop, context)
         else:
-            loop.default_exception_handler(context)
+            event_loop.default_exception_handler(context)
 
     loop.set_exception_handler(_handler)
 
@@ -43,13 +43,13 @@ async def main():
     async def mock_notify(phone, text):
         print(f"\n[MOCK NOTIFY to {phone}]: {text}\n")
 
-    async def mock_mark_read(mid):
-        print(f"[MOCK MARK READ]: {mid}")
+    async def mock_mark_read(message_id):
+        print(f"[MOCK MARK READ]: {message_id}")
 
-    research_controller.whatsapp.send_text = mock_send_text
-    research_controller.whatsapp.send_document = mock_send_doc
-    research_controller.whatsapp.notify = mock_notify
-    research_controller.whatsapp.mark_read = mock_mark_read
+    pipeline.whatsapp_client.send_text = mock_send_text
+    pipeline.whatsapp_client.send_document = mock_send_doc
+    pipeline.whatsapp_client.notify = mock_notify
+    pipeline.whatsapp_client.mark_read = mock_mark_read
 
     phone = next(iter(sorted(settings.allowed_numbers_set)), "15551234567")
     test_msg = {
@@ -59,7 +59,7 @@ async def main():
     }
 
     print("=== Testing handle_research_job ===")
-    await research_controller.handle_research_job(test_msg)
+    await pipeline.handle_research_job(test_msg)
     print("=== Pipeline Completed Successfully ===")
 
     await qdrant.close()
