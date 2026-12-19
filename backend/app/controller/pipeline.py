@@ -55,7 +55,9 @@ def _age_minutes(timestamp: datetime) -> float:
 
 
 async def _chat_step(query: str, job_id: str) -> dict:
-    reply = await llm_client.complete("fast", render("chat"), query, max_tokens=300, job_id=job_id)
+    now_str = datetime.now(timezone.utc).astimezone().strftime("%A, %B %d, %Y (%Y-%m-%d)")
+    system = render("chat") + f"\n\nCurrent local date: {now_str}."
+    reply = await llm_client.complete("fast", system, query, max_tokens=300, job_id=job_id)
     return {"reply": reply.strip() or "Hi! Send me a research question."}
 
 

@@ -6,12 +6,13 @@ from arq import create_pool
 from arq.connections import RedisSettings
 from arq.worker import create_worker
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.errors import AppError, classify
 from app.logging_config import setup_logging
-from app.routers import health, webhook
+from app.routers import chat, health, webhook
 from app.database import mongo
 from app.utils.response import error_response
 from app import worker as worker_module
@@ -61,8 +62,19 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Research Agent", lifespan=lifespan)
+
+origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()] or ["*"]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=origins != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(health.router)
 app.include_router(webhook.router)
+app.include_router(chat.router)
 
 
 @app.exception_handler(Exception)

@@ -36,6 +36,9 @@ async def init_indexes() -> None:
     await db.evidence.create_index("report_id")
     await db.usage.create_index([("phone", 1), ("day", 1)], unique=True)
     await db.usage.create_index("created_at", expireAfterSeconds=3 * 24 * 3600)
+    await db.web_sessions.create_index("session_id", unique=True)
+    await db.web_sessions.create_index("updated_at")
+    await db.web_messages.create_index([("session_id", 1), ("created_at", 1)])
 
 
 # ---------- webhook dedupe ----------
@@ -182,6 +185,62 @@ async def save_evidence(items: list[dict]) -> None:
     """
     if items:
         await get_db().evidence.insert_many([dict(item) for item in items])  # copies: insert_many adds _id
+
+
+# ---------- web sessions & messages ----------
+async def upsert_web_session(session_id: str, title: str | None = None, last_report_id: str | None = None) -> None:
+    """Create or update a web chat session metadata document."""
+    now = _now()
+    set_fields: dict = {"updated_at": now}
+    if title is not None:
+        set_fields["title"] = title
+    if last_report_id is not None:
+        set_fields["last_report_id"] = last_report_id
+    await get_db().web_sessions.update_one(
+        {"session_id": session_id},
+        {"$set": set_fields, "$setOnInsert": {"created_at": now}},
+        upsert=True,
+    )
+
+
+async def list_web_sessions(limit: int = 30) -> list[dict]:
+    """Return recent web chat sessions ordered by most recently updated."""
+    cursor = get_db().web_sessions.find({}, {"_id": 0}).sort("updated_at", -1).limit(limit)
+    return await cursor.to_list(length=limit)
+
+
+async def add_web_message(session_id: str, role: str, content: str, metadata: dict | None = None) -> dict:
+    """Append a user or assistant message to a web chat session."""
+    doc = {
+        "session_id": session_id,
+        "role": role,
+        "content": content,
+        "metadata": metadata or {},
+        "created_at": _now(),
+    }
+    await get_db().web_messages.insert_one(dict(doc))
+    return doc
+
+
+async def get_web_messages(session_id: str, limit: int = 100) -> list[dict]:
+    """Retrieve ordered messages for a web chat session."""
+    cursor = get_db().web_messages.find({"session_id": session_id}, {"_id": 0}).sort("created_at", 1).limit(limit)
+    return await cursor.to_list(length=limit)
+
+
+async def clear_web_session(session_id: str) -> None:
+    """Delete all messages for a web chat session and clear its last report reference."""
+    await get_db().web_messages.delete_many({"session_id": session_id})
+    await get_db().web_sessions.update_one(
+        {"session_id": session_id},
+        {"$set": {"updated_at": _now(), "title": "New Research"}, "$unset": {"last_report_id": ""}},
+    )
+
+
+async def delete_web_session(session_id: str) -> None:
+    """Delete a web chat session and all its messages."""
+    await get_db().web_messages.delete_many({"session_id": session_id})
+    await get_db().web_sessions.delete_one({"session_id": session_id})
 
 
 async def close() -> None:

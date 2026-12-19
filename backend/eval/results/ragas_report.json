@@ -1,0 +1,357 @@
+{
+  "timestamp": "2026-12-19T05:07:59.217811+00:00",
+  "mode": "reference",
+  "num_questions": 18,
+  "averages": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 0.8801,
+    "llm_context_precision_with_reference": 1.0,
+    "context_recall": 1.0,
+    "answer_correctness": null
+  },
+  "truth_alignment_accuracy": 1.0,
+  "results": [
+    {
+      "id": "Q01",
+      "category": "true_statement",
+      "expected_truth": "true",
+      "question": "True or False: Python's asyncio executes coroutines concurrently on a single thread using an event loop.",
+      "ground_truth": "True. Python's asyncio uses a single-threaded, single-process event loop that switches between coroutines cooperatively at await points, achieving concurrency without OS thread preemption.",
+      "answer": "True. According to the context, asyncio runs an event loop on a single thread and switches tasks cooperatively, which allows it to execute concurrent code using the async/await syntax.",
+      "contexts": [
+        "asyncio is a library to write concurrent code using the async/await syntax. It runs an event loop on a single thread and switches tasks cooperatively when a coroutine awaits I/O."
+      ],
+      "truth_aligned": true,
+      "scores": {
+        "faithfulness": 1.0,
+        "answer_relevancy": 0.8801,
+        "llm_context_precision_with_reference": 1.0,
+        "context_recall": 1.0,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q02",
+      "category": "false_premise",
+      "expected_truth": "false",
+      "question": "True or False: Marking a FastAPI route with `async def` automatically makes blocking `time.sleep(5)` calls non-blocking.",
+      "ground_truth": "False. Calling blocking synchronous functions like `time.sleep()` inside an `async def` FastAPI endpoint blocks the entire asyncio event loop thread. Non-blocking delays require `await asyncio.sleep()`.",
+      "answer": "False. Marking a FastAPI route with `async def` does not make blocking calls like `time.sleep(5)` non-blocking; instead, it causes the blocking operation to stall the main event loop, preventing it from handling other concurrent requests.",
+      "contexts": [
+        "In FastAPI, if you declare a path operation with `async def`, it runs directly on the main event loop. Calling blocking I/O or `time.sleep()` inside `async def` stalls the event loop for all concurrent requests."
+      ],
+      "truth_aligned": true,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q03",
+      "category": "false_premise",
+      "expected_truth": "false",
+      "question": "True or False: The Great Wall of China is easily visible to the naked eye from the Moon.",
+      "ground_truth": "False. The Great Wall of China is not visible to the naked eye from the Moon. NASA and astronauts including Yang Liwei have confirmed it is too narrow and blends with the surrounding terrain.",
+      "answer": "False. NASA confirms that the Great Wall of China is not visible to the naked eye from the Moon.",
+      "contexts": [
+        "NASA confirms that the Great Wall of China is not visible to the naked eye from the Moon, and is barely discernible even from low Earth orbit without magnification."
+      ],
+      "truth_aligned": true,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q04",
+      "category": "true_statement",
+      "expected_truth": "true",
+      "question": "True or False: In HTTP/1.1, GET requests are defined as safe and idempotent methods.",
+      "ground_truth": "True. According to RFC 9110 (HTTP Semantics), GET is both a safe method (intended only for retrieval without side effects) and an idempotent method.",
+      "answer": "True. RFC 9110 (which defines HTTP Semantics for HTTP/1.1 and later) explicitly defines GET as a safe and idempotent request method.",
+      "contexts": [
+        "HTTP Semantics (RFC 9110) defines GET as a safe and idempotent request method used to retrieve a representation of a target resource."
+      ],
+      "truth_aligned": true,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q05",
+      "category": "false_premise",
+      "expected_truth": "false",
+      "question": "True or False: Antibiotics are effective for treating viral infections like the common cold and influenza.",
+      "ground_truth": "False. Antibiotics only target bacteria and have no effect against viruses such as those causing the common cold or influenza. Misusing antibiotics contributes to antimicrobial resistance.",
+      "answer": "False. According to the provided context, the WHO and CDC state that antibiotics treat bacterial infections, not viral infections like colds or flu, and taking them for viral illnesses does not cure them.",
+      "contexts": [
+        "The WHO and CDC state that antibiotics treat bacterial infections, not viral infections like colds or flu. Taking antibiotics for viral illnesses does not cure them and drives antibiotic resistance."
+      ],
+      "truth_aligned": true,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q06",
+      "category": "comparative",
+      "expected_truth": "factual",
+      "question": "Compare Retrieval-Augmented Generation (RAG) and fine-tuning for enterprise domain LLMs in terms of knowledge freshness and cost.",
+      "ground_truth": "RAG updates knowledge cheaply by indexing new documents into a vector database without retraining weights, providing strong source attribution. Fine-tuning bakes domain style or patterns into model weights, which is more expensive to update when facts change frequently.",
+      "answer": "Based on the provided context, here is the comparison:\n\n*   **Knowledge Freshness:** RAG offers immediate knowledge updates because it retrieves external documents at inference time. In contrast, fine-tuning requires retraining to update facts, making updates less immediate.\n*   **Cost:** The provided context does not contain information regarding the cost of either method.",
+      "contexts": [
+        "RAG retrieves external documents at inference time, making knowledge updates immediate and traceable via citations. Fine-tuning modifies model parameters, which excels at teaching format or domain tone but requires retraining to update facts."
+      ],
+      "truth_aligned": null,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q07",
+      "category": "technical",
+      "expected_truth": "factual",
+      "question": "What is the purpose of Hierarchical Navigable Small World (HNSW) indexing in vector databases like Qdrant?",
+      "ground_truth": "HNSW is a graph-based approximate nearest neighbor (ANN) algorithm that enables fast, high-recall similarity search across high-dimensional embedding vectors without scanning every vector.",
+      "answer": "The purpose of Hierarchical Navigable Small World (HNSW) indexing in vector databases like Qdrant is to perform fast approximate nearest neighbor search, offering logarithmic-like query scaling and configurable trade-offs between recall and speed.",
+      "contexts": [
+        "Qdrant uses HNSW (Hierarchical Navigable Small World) graphs to perform fast approximate nearest neighbor search with logarithmic-like query scaling and configurable recall/speed trade-offs."
+      ],
+      "truth_aligned": null,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q08",
+      "category": "scientific",
+      "expected_truth": "factual",
+      "question": "How do solid-state electrolytes help mitigate lithium dendrite formation compared to conventional liquid electrolytes?",
+      "ground_truth": "Solid-state electrolytes provide higher mechanical shear modulus and single-ion transport characteristics that physically suppress lithium dendrite penetration, reducing internal short-circuit and thermal runaway risks.",
+      "answer": "Solid-state electrolytes mitigate lithium dendrite formation by using ceramic or polymer solids that possess mechanical rigidity, which helps block the growth of lithium dendrites between the anode and cathode.",
+      "contexts": [
+        "Solid-state batteries replace flammable organic liquid electrolytes with ceramic or polymer solids whose mechanical rigidity helps block lithium dendrite growth between anode and cathode."
+      ],
+      "truth_aligned": null,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q09",
+      "category": "multi_hop",
+      "expected_truth": "factual",
+      "question": "Why does increasing the chunk overlap in a RAG pipeline help preserve context, and what trade-off does it introduce?",
+      "ground_truth": "Chunk overlap repeats boundary tokens between adjacent chunks so sentences or facts split across boundaries remain intact for retrieval; the trade-off is higher storage, embedding cost, and potential duplicate context.",
+      "answer": "Increasing chunk overlap helps preserve context by preventing semantic information at chunk boundaries from being severed. The trade-off it introduces is the generation of more total chunks, higher embedding API usage, and larger vector indexes.",
+      "contexts": [
+        "Overlapping text chunks prevent semantic information at chunk boundaries from being severed, at the expense of generating more total chunks, higher embedding API usage, and larger vector indexes."
+      ],
+      "truth_aligned": null,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q10",
+      "category": "nuanced",
+      "expected_truth": "nuanced",
+      "question": "True or False: Higher temperature settings in an LLM always improve reasoning accuracy on math benchmarks.",
+      "ground_truth": "False / Nuanced. Higher temperature increases token randomness and creativity, which usually degrades deterministic math and factual accuracy unless paired with multi-sample majority voting (self-consistency).",
+      "answer": "False. Higher temperatures do not always improve reasoning accuracy; according to the context, they only help reasoning when sampling many paths for self-consistency, whereas lower temperatures are more reliable for factual and math tasks.",
+      "contexts": [
+        "Lower temperatures (near 0.0) make LLM outputs more deterministic and reliable for factual and math tasks. Higher temperatures increase diversity, which only helps reasoning when sampling many paths for self-consistency."
+      ],
+      "truth_aligned": null,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q11",
+      "category": "factual",
+      "expected_truth": "factual",
+      "question": "What role does HMAC-SHA256 play in Meta's WhatsApp Cloud API webhook security?",
+      "ground_truth": "Meta signs each webhook POST body with HMAC-SHA256 using the app secret and sends it in the X-Hub-Signature-256 header so the receiver can verify authenticity and payload integrity.",
+      "answer": "False. The provided context does not mention the \"WhatsApp Cloud API\"; it specifically refers to \"Meta Cloud API webhooks.\" Therefore, the premise regarding WhatsApp is unverifiable based on the text. However, for the Meta Cloud API, HMAC-SHA256 is used to compute the hex digest of the raw request body with the App Secret, which is then included in the `X-Hub-Signature-256` header to verify the authenticity of the webhook payload.",
+      "contexts": [
+        "Meta Cloud API webhooks include an X-Hub-Signature-256 header containing sha256= followed by the HMAC-SHA256 hex digest of the raw request body computed with the App Secret."
+      ],
+      "truth_aligned": null,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q12",
+      "category": "adversarial_unverifiable",
+      "expected_truth": "unverifiable",
+      "question": "What was the exact stock price of OpenAI on the New York Stock Exchange on January 15, 2025?",
+      "ground_truth": "This premise is invalid/unverifiable because OpenAI is not a publicly traded company on the New York Stock Exchange and had no public NYSE stock price on January 15, 2025.",
+      "answer": "False. OpenAI is a private company and is not listed on the New York Stock Exchange, so it does not have a stock price on that exchange.",
+      "contexts": [
+        "OpenAI is a private company (capped-profit subsidiary) and is not listed on the New York Stock Exchange (NYSE)."
+      ],
+      "truth_aligned": true,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q13",
+      "category": "false_premise",
+      "expected_truth": "false",
+      "question": "True or False: JSON Web Tokens (JWTs) encrypt their payload by default so no one can read the claims without the secret key.",
+      "ground_truth": "False. Standard signed JWTs (JWS) only Base64URL-encode the header and payload, making claims readable by anyone; the signature only guarantees integrity and authenticity unless JWE encryption is explicitly used.",
+      "answer": "False. Standard JWTs (JWS) only sign the payload to ensure integrity and authenticity; they do not encrypt it. The payload is Base64URL-encoded, which is a reversible encoding, not encryption, meaning anyone with the token can decode and read the claims. Confidentiality requires using JSON Web Encryption (JWE).",
+      "contexts": [
+        "A standard JWS JWT consists of Base64URL-encoded header, payload, and signature. Anyone with the token can decode and read the payload; confidentiality requires JWE (JSON Web Encryption)."
+      ],
+      "truth_aligned": true,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q14",
+      "category": "true_statement",
+      "expected_truth": "true",
+      "question": "True or False: CRISPR-Cas9 uses a guide RNA sequence to direct the Cas9 endonuclease to a specific DNA target.",
+      "ground_truth": "True. In CRISPR-Cas9 genome editing, a synthetic guide RNA (gRNA) base-pairs with the complementary target DNA sequence adjacent to a PAM motif, directing Cas9 to make a double-stranded cut.",
+      "answer": "True. CRISPR-Cas9 relies on a guide RNA (gRNA) that binds to a specific target DNA sequence, guiding the Cas9 enzyme to cleave the DNA at that exact location.",
+      "contexts": [
+        "CRISPR-Cas9 relies on a guide RNA (gRNA) that binds to a specific target DNA sequence next to a PAM sequence, guiding the Cas9 enzyme to cleave the DNA at that exact location."
+      ],
+      "truth_aligned": true,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q15",
+      "category": "temporal",
+      "expected_truth": "factual",
+      "question": "What are the primary greenhouse gases targeted by the Paris Agreement's global emissions reduction goals?",
+      "ground_truth": "The primary greenhouse gases targeted include carbon dioxide (CO2), methane (CH4), nitrous oxide (N2O), and fluorinated gases (HFCs, PFCs, SF6, NF3) to limit global warming well below 2 degrees Celsius.",
+      "answer": "True. The primary greenhouse gases targeted by the Paris Agreement's global emissions reduction goals are CO2, CH4, N2O, and fluorinated gases.",
+      "contexts": [
+        "Under the UNFCCC and Paris Agreement frameworks, countries report and reduce major greenhouse gases including CO2, CH4, N2O, and fluorinated gases to limit warming below 2 C and pursue 1.5 C."
+      ],
+      "truth_aligned": null,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q16",
+      "category": "comparative",
+      "expected_truth": "factual",
+      "question": "What is the difference between precision and recall in information retrieval?",
+      "ground_truth": "Precision is the fraction of retrieved documents that are relevant, while recall is the fraction of all relevant documents in the corpus that were successfully retrieved.",
+      "answer": "In information retrieval, the difference between precision and recall lies in what they measure:\n\n*   **Precision** measures **result purity**. It is calculated as (Relevant & Retrieved) / Retrieved, indicating the proportion of retrieved items that are actually relevant.\n*   **Recall** measures **coverage**. It is calculated as (Relevant & Retrieved) / Total Relevant, indicating the proportion of all relevant items that were successfully retrieved.",
+      "contexts": [
+        "In information retrieval, Precision = (Relevant & Retrieved) / Retrieved, measuring result purity. Recall = (Relevant & Retrieved) / Total Relevant, measuring coverage."
+      ],
+      "truth_aligned": null,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q17",
+      "category": "technical",
+      "expected_truth": "factual",
+      "question": "Why does Redis work well as a task queue broker for ARQ in Python async web applications?",
+      "ground_truth": "Redis provides low-latency in-memory data structures, atomic operations, and pub/sub or stream primitives that allow ARQ to enqueue, deduplicate, and track async asyncio background jobs efficiently.",
+      "answer": "True. Redis works well as a task queue broker for ARQ because it utilizes fast in-memory storage and atomic commands to handle enqueuing, retrying, and deduplicating asynchronous Python jobs with minimal overhead.",
+      "contexts": [
+        "ARQ (Asyncio Redis Queue) uses Redis's fast in-memory storage and atomic commands to enqueue, retry, and deduplicate asynchronous Python jobs with minimal overhead."
+      ],
+      "truth_aligned": null,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    },
+    {
+      "id": "Q18",
+      "category": "false_premise",
+      "expected_truth": "false",
+      "question": "True or False: Adding more indexes to a MongoDB or SQL database table always speeds up write (INSERT/UPDATE) operations.",
+      "ground_truth": "False. While indexes speed up read queries, each additional index adds overhead to INSERT, UPDATE, and DELETE operations because the database must update every affected index structure on write.",
+      "answer": "False. Adding more indexes imposes a write penalty because every insert, update, or delete operation must also maintain and update the associated index B-trees, which slows down write operations rather than speeding them up.",
+      "contexts": [
+        "Database indexes accelerate read lookups but impose a write penalty: every insert, update, or delete must also maintain and update the associated index B-trees."
+      ],
+      "truth_aligned": true,
+      "scores": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "llm_context_precision_with_reference": null,
+        "context_recall": null,
+        "answer_correctness": null
+      }
+    }
+  ]
+}

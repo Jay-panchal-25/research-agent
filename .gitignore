@@ -36,5 +36,8 @@ reports_out/
 test_output.pdf
 dummy.txt
 
+# Frontend
+node_modules/
+
 # Agent artifacts
 .gemini/

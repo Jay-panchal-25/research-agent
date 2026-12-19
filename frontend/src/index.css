@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+
+  /* Custom subtle scrollbar matching Claude */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(107, 106, 102, 0.25);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(107, 106, 102, 0.45);
+  }
+}
+
+.claude-prose {
+  @apply prose prose-stone max-w-none dark:prose-invert;
+  @apply prose-headings:font-serif prose-headings:font-medium prose-headings:tracking-tight;
+  @apply prose-a:text-claude-accent prose-a:no-underline hover:prose-a:underline;
+  @apply prose-code:rounded prose-code:bg-claude-bubble prose-code:px-1.5 prose-code:py-0.5 prose-code:text-[0.85em] prose-code:font-normal dark:prose-code:bg-claude-darkSurface;
+  @apply prose-pre:bg-[#1F1F1D] prose-pre:text-[#ECEBE6] prose-pre:border prose-pre:border-claude-border dark:prose-pre:border-claude-darkBorder;
+  @apply prose-blockquote:border-l-claude-accent prose-blockquote:text-claude-muted dark:prose-blockquote:text-claude-darkMuted;
+}
+
+.claude-prose code::before,
+.claude-prose code::after {
+  content: none;
+}

@@ -31,12 +31,13 @@ async def plan_sub_questions(query: str, depth: str, job_id: str, phone: str) ->
         questions = [query]
 
     log.info("Planned %d sub-questions (depth=%s)", len(questions), depth)
-    if depth == "deep":
-        await whatsapp_client.notify(
-            phone,
-            "🔎 On it! Researching across web articles, docs, and papers for you. This will take about a minute... ⏳",
-        )
-    else:
-        await whatsapp_client.notify(phone, "⚡ Looking that up for you right now...")
+    if not phone.startswith("web:"):
+        if depth == "deep":
+            await whatsapp_client.notify(
+                phone,
+                "🔎 On it! Researching across web articles, docs, and papers for you. This will take about a minute... ⏳",
+            )
+        else:
+            await whatsapp_client.notify(phone, "⚡ Looking that up for you right now...")
 
     return plan.brief, questions

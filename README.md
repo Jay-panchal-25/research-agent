@@ -1,44 +1,18 @@
 # Research Agent 🔬
 
-An autonomous deep research assistant with WhatsApp integration. It conducts verified multi-source web and academic research, cross-checks claims against source quotes, and delivers insightful summaries along with executive, cited PDF reports.
+An autonomous deep research assistant with a **Claude-themed React Web UI** and **WhatsApp Cloud API** integration. It conducts verified multi-source web and academic research, cross-checks claims against verbatim source quotes, and delivers insightful summaries along with cited PDF reports.
 
 ---
 
 ## ✨ Features
 
-- **💬 Natural Human Chat:** Responds warmly and conversationally to greetings and small talk—no repetitive canned sales pitches.
-- **⚡ Pure Async Python Pipeline:** High performance, zero heavy agent-framework overhead. Native `asyncio.gather` for parallel research across sub-questions.
-- **🌐 Multi-Source Deep Research:** Searches both real-time web sources (DuckDuckGo) and academic papers (arXiv & Semantic Scholar).
+- **🎨 Claude-Themed Web Chat UI:** Clean React + Tailwind CSS interface with warm alabaster/stone & terracotta palette, dark mode toggle, session history, live research stage progress, expandable citations, and one-click PDF downloads.
+- **💬 WhatsApp Integration (Preserved):** Full Meta WhatsApp Cloud API webhook, signature verification, allowlist, and ARQ background worker flow remain intact.
+- **⚡ Pure Async Python Pipeline:** Native `asyncio.gather` parallel research across sub-questions with zero heavy agent-framework overhead.
+- **🌐 Multi-Source Deep Research:** Searches both real-time web sources (DuckDuckGo) and academic papers (arXiv & OpenAlex/Semantic Scholar).
 - **🛡️ Fact-Checked & Quote-Grounded:** Extracts and verifies claims against verbatim source text before writing reports.
-- **📄 Executive PDF Dossiers:** Automatically compiles beautifully formatted research reports with callout cards, running headers, and clickable citation links using ReportLab.
-- **🔄 Rate-Limit & Failure Resilient:** Automatic fallback to high-capacity models (`llama-3.3-70b-versatile`) if primary models experience rate limits or capacity constraints.
-
----
-
-## 🏛️ Architecture
-
-Built with a clean layered architecture (**Controller ➔ Router ➔ Services ➔ Database ➔ Models**):
-
-```
-WhatsApp Cloud API (Meta)
-  │
-  ▼
-Webhook Controller (Signature verification, allowlist check, deduplication)
-  │
-  ▼
-Redis Queue (ARQ Worker)
-  │
-  ▼
-Research Controller (Pure Async Python Pipeline)
-  ├── 1. Router      ──> Chat (Natural) / Clarify / Follow-up / Deep Research
-  ├── 2. Planner     ──> Decomposes complex queries into focused sub-questions
-  ├── 3. Researchers ──> Parallel workers (asyncio.gather) searching web & literature
-  ├── 4. Scraper     ──> SSRF-guarded HTML/PDF extraction & Qdrant semantic indexing
-  ├── 5. Extractor   ──> Extracts factual claims grounded in verbatim quotes
-  ├── 6. Critic      ──> Evaluates sufficiency and fills knowledge gaps
-  ├── 7. Verifier    ──> Batch checks claims against source quotes
-  └── 8. Writer      ──> Generates natural summary & executive ReportLab PDF
-```
+- **📄 Executive PDF Dossiers:** Compiles formatted research reports with clickable citations using ReportLab.
+- **📊 RAGAS Evaluation Suite:** 18-question curated evaluation dataset covering true, false-premise, comparative, technical, scientific, and adversarial/unverifiable queries.
 
 ---
 
@@ -46,151 +20,125 @@ Research Controller (Pure Async Python Pipeline)
 
 ```
 research-agent/
-├── app/
-│   ├── controller/           # Business logic & pipeline orchestration
-│   │   ├── pipeline.py       # Main orchestrator (Router -> ... -> Deliver)
-│   │   ├── router_step.py    # Intent & depth classification
-│   │   ├── planner_step.py   # Query decomposition into sub-questions
-│   │   ├── researcher_step.py# Parallel search, fetch & claim extraction
-│   │   ├── critic_step.py    # Evidence sufficiency & gap analysis
-│   │   ├── verifier_step.py  # Batch claim-vs-quote verification
-│   │   ├── writer_step.py    # Report & WhatsApp summary synthesis
-│   │   └── webhook_controller.py
-│   ├── database/             # Storage & Vector database clients
-│   │   ├── mongo.py          # MongoDB conversation & report storage
-│   │   └── qdrant.py         # Qdrant vector database client
-│   ├── model/                # Domain data models & Pydantic schemas
-│   │   ├── research.py
-│   │   └── whatsapp.py
-│   ├── routers/              # FastAPI HTTP endpoints
-│   │   ├── health.py
-│   │   └── webhook.py
-│   ├── services/             # External API clients & research tools
-│   │   ├── tools/            # Web & academic search, page fetching, safety guards
-│   │   ├── embedding_client.py# Embedding API client with rate-limit backoff
-│   │   ├── llm_client.py     # LiteLLM client with auto-fallbacks
-│   │   └── whatsapp_client.py# WhatsApp Cloud API client
-│   ├── utils/                # Pure helpers, PDF builder & prompt templates
-│   │   ├── prompts/          # Markdown prompt templates (.md)
-│   │   ├── budget.py         # Deadline & resource usage tracking
-│   │   ├── cache.py          # In-memory TTL cache
-│   │   ├── prompt.py         # Markdown prompt template renderer
-│   │   ├── report.py         # Executive PDF compiler (ReportLab)
-│   │   ├── response.py       # Standard API success/error response builders
-│   │   └── text.py           # Text normalization, citations & smart truncation
-│   ├── config.py             # Settings & environment configuration
-│   ├── errors.py             # Application error hierarchy & classifier
-│   ├── logging_config.py     # Clean structured logging with filename & line numbers
-│   ├── main.py               # FastAPI app & in-process ARQ worker
-│   └── worker.py             # Standalone ARQ worker settings
-├── scripts/
-│   ├── doctor.py             # Preflight health check for all keys & services
-│   ├── send_test_message.py  # Webhook simulation script
-│   └── test_pipeline.py      # End-to-end pipeline dry-run test
-├── docker-compose.yml        # Redis, MongoDB, and Qdrant containers
-├── pyproject.toml            # Project metadata
-└── requirements.txt          # Python dependencies
+├── backend/
+│   ├── app/
+│   │   ├── controller/           # Pipeline orchestration (WhatsApp & Web)
+│   │   │   ├── pipeline.py       # Core & WhatsApp pipeline
+│   │   │   ├── web_pipeline.py   # Web chat pipeline with live step progress
+│   │   │   ├── router_step.py    # Intent & depth classification
+│   │   │   ├── planner_step.py   # Query decomposition into sub-questions
+│   │   │   ├── researcher_step.py# Parallel search, fetch & claim extraction
+│   │   │   ├── critic_step.py    # Evidence sufficiency & gap analysis
+│   │   │   ├── verifier_step.py  # Batch claim-vs-quote verification
+│   │   │   ├── writer_step.py    # Report & summary synthesis
+│   │   │   └── webhook_controller.py
+│   │   ├── database/             # MongoDB & Qdrant clients
+│   │   ├── model/                # Pydantic schemas
+│   │   ├── routers/              # FastAPI routes (health, webhook, chat)
+│   │   ├── services/             # LLM, embedding, WhatsApp & search tools
+│   │   ├── utils/                # Prompts, PDF builder, budget, text helpers
+│   │   ├── config.py             # Environment settings
+│   │   ├── main.py               # FastAPI app + in-process ARQ worker
+│   │   └── worker.py             # Standalone ARQ worker settings
+│   ├── eval/
+│   │   ├── dataset.py            # 18 diverse evaluation questions + ground truths
+│   │   └── ragas_eval.py         # RAGAS evaluation runner (reference & live modes)
+│   ├── scripts/
+│   │   ├── doctor.py             # Preflight health check
+│   │   ├── send_test_message.py  # Signed WhatsApp webhook simulator
+│   │   └── test_pipeline.py      # Local pipeline dry-run
+│   ├── Dockerfile                # Backend container image
+│   └── requirements.txt          # Python dependencies
+├── frontend/
+│   ├── src/
+│   │   ├── components/           # Sidebar, MessageItem, ResearchProgress
+│   │   ├── api.js                # Backend REST API client
+│   │   ├── App.jsx               # Main Claude-themed chat interface
+│   │   ├── index.css             # Tailwind + prose styling
+│   │   └── main.jsx              # React entry point
+│   ├── Dockerfile                # Multi-stage Vite build + Nginx proxy
+│   ├── nginx.conf                # Nginx reverse proxy for /api, /health, /webhook
+│   ├── package.json              # Frontend dependencies
+│   ├── tailwind.config.js        # Claude color palette & typography
+│   └── vite.config.js            # Vite dev server proxy
+├── .env.example                  # Environment variable template
+└── docker-compose.yml            # Redis, MongoDB, Qdrant, Backend & Frontend
 ```
 
 ---
 
-## 🚀 Quick Start Guide
+## 🚀 Quick Start (Local Development)
 
 ### 1. Prerequisites
 - **Python 3.10+**
+- **Node.js 20+**
 - **Docker Desktop** (for Redis, MongoDB, and Qdrant)
-- **API Keys:**
-  - [Groq API Key](https://console.groq.com/keys) (Fast LLM inference)
-  - [Google Gemini API Key](https://aistudio.google.com/) (Vector embeddings)
-  - [Meta for Developers](https://developers.facebook.com/) (WhatsApp Cloud API)
+- **API Keys:** Groq (`GROQ_API_KEY`) and Google Gemini (`EMBEDDING_API_KEY`)
 
----
-
-### 2. Setup
-
-1. **Start Database Containers:**
-   ```powershell
-   docker compose up -d
-   ```
-
-2. **Setup Virtual Environment:**
-   ```powershell
-   python -m venv venv
-   .\venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
-
-3. **Configure Environment Variables:**
-   ```powershell
-   copy .env.example .env
-   ```
-   Fill in your API keys in `.env`:
-   - `GROQ_API_KEY`: Your Groq key
-   - `EMBEDDING_API_KEY`: Your Gemini key
-   - `WA_ACCESS_TOKEN`: Meta WhatsApp System User token (set to "Never expire")
-   - `WA_PHONE_NUMBER_ID`: Your WhatsApp Phone Number ID
-   - `META_APP_SECRET`: Your Meta App Secret
-   - `WA_VERIFY_TOKEN`: Your chosen verification token
-   - `ALLOWED_NUMBERS`: Your phone number with country code (e.g., `919876543210`)
-
-4. **Verify Preflight Health:**
-   ```powershell
-   python -m scripts.doctor
-   ```
-   Ensure all checks report `[ OK ]`.
-
----
-
-### 3. Running the Server
-
-Start the API and in-process background worker:
+### 2. Environment & Databases
 ```powershell
+copy .env.example .env
+# Fill in GROQ_API_KEY, EMBEDDING_API_KEY (and WhatsApp keys if using WhatsApp)
+
+docker compose up -d redis mongo qdrant
+```
+
+### 3. Run Backend
+```powershell
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r backend\requirements.txt
+
+cd backend
 uvicorn app.main:app --reload --port 8000
 ```
 
-In a separate terminal, expose your local server with ngrok:
+### 4. Run Frontend
 ```powershell
-ngrok http 8000
+cd frontend
+npm install
+npm run dev
 ```
-
-In the **Meta Developer Portal ➔ WhatsApp ➔ Configuration**:
-- Set **Callback URL** to `https://<your-ngrok-domain>/webhook`
-- Set **Verify Token** to match `WA_VERIFY_TOKEN` in `.env`
-- Under **Webhook fields**, subscribe to **`messages`**
+Open `http://localhost:5173` in your browser.
 
 ---
 
-## 🔑 Meta WhatsApp Configuration
+## 🐳 Docker Compose (Full Stack)
 
-### Getting a Permanent Token (Never Expires)
-1. Go to **[Meta Business Settings](https://business.facebook.com/settings)** ➔ **Users** ➔ **System Users**.
-2. Click **Add** ➔ Name: `research-bot` ➔ Role: **Admin system user**.
-3. Click **Assign Assets**:
-   - Under **Apps**, select your App ➔ Toggle **Manage App (Full control)**.
-   - Under **WhatsApp Accounts**, select your WhatsApp account ➔ Toggle **Full control**.
-   - Click **Save Changes**.
-4. Click **Generate New Token**:
-   - Select your App.
-   - Set **Token Expiration** to **Never**.
-   - Select permissions:
-     - `whatsapp_business_messaging`
-     - `whatsapp_business_management`
-   - Click **Generate Token**.
-5. Copy the generated token into `WA_ACCESS_TOKEN` in `.env`.
+Build and start Redis, MongoDB, Qdrant, Backend, and Frontend together:
+```powershell
+docker compose up --build -d
+```
+- **Web UI:** `http://localhost:3000`
+- **Backend API:** `http://localhost:8000`
 
 ---
 
-## 🛠️ Testing
+## 🧪 RAGAS Evaluation & Health Checks
 
-- **Verify all connections & keys:**
+Run from the `backend/` directory:
+
+- **Run RAGAS evaluation (uses Groq & Gemini keys from `.env`):**
   ```powershell
-  python -m scripts.doctor
+  cd backend
+  ..\venv\Scripts\python.exe -m eval.ragas_eval --mode reference
+  # Or evaluate the full live web/academic pipeline:
+  ..\venv\Scripts\python.exe -m eval.ragas_eval --mode live
   ```
-- **Test pipeline locally without WhatsApp API:**
+- **Preflight health & WhatsApp checks:**
   ```powershell
-  python -m scripts.test_pipeline
+  cd backend
+  ..\venv\Scripts\python.exe -m scripts.doctor
   ```
-- **Simulate incoming signed WhatsApp webhook:**
-  ```powershell
-  python -m scripts.send_test_message "Compare RAG vs Fine-Tuning in 2026"
-  ```
+
+### Latest Evaluation Results (Reference Mode, 18-Question Dataset)
+
+| Metric | Score | Notes |
+| --- | --- | --- |
+| **Truth Alignment Accuracy** | `1.00` (9/9) | 100% across all True, False-Premise & Unverifiable questions (`Q01`–`Q18`) |
+| **Faithfulness** | `1.00` | `0.90` across 5-question full judge run |
+| **Context Precision** | `1.00` | `1.00` across 5-question full judge run |
+| **Context Recall** | `1.00` | `0.8667` across 5-question full judge run |
+| **Answer Relevancy** | `0.8801` | `0.9043` across 5-question full judge run |
+
+Full report artifacts: [`backend/eval/results/ragas_report.md`](backend/eval/results/ragas_report.md) and [`backend/eval/results/ragas_report.json`](backend/eval/results/ragas_report.json). *(Note: Full 18-question RAGAS judging requires ~90 judge LLM calls; on Groq's free tier, running with `--limit 5` avoids hitting the daily RPD limit.)*

@@ -1,5 +1,6 @@
 """Writer step: synthesize verified evidence into a cited report and WhatsApp summary."""
 import logging
+from collections.abc import Awaitable, Callable
 
 from app.config import settings
 from app.errors import LLMError
@@ -25,7 +26,13 @@ NO_EVIDENCE = (
 
 
 async def write_report(
-    query: str, brief: str, verified: list[dict], critique: dict, depth: str, job_id: str
+    query: str,
+    brief: str,
+    verified: list[dict],
+    critique: dict,
+    depth: str,
+    job_id: str,
+    on_token: Callable[[str], Awaitable[None]] | None = None,
 ) -> dict:
     """Write the cited markdown report and prepare the WhatsApp summary reply.
 
@@ -91,7 +98,14 @@ async def write_report(
         length=length,
         evidence=evidence_block,
     )
-    report = await llm_client.complete("strong", system, "Write the report.", max_tokens=3000, job_id=job_id)
+    if on_token is not None:
+        parts: list[str] = []
+        async for delta in llm_client.stream("strong", system, "Write the report.", max_tokens=3000, job_id=job_id):
+            parts.append(delta)
+            await on_token(delta)
+        report = "".join(parts)
+    else:
+        report = await llm_client.complete("strong", system, "Write the report.", max_tokens=3000, job_id=job_id)
     report = report.strip()
     if not report:
         raise LLMError("writer returned an empty report")

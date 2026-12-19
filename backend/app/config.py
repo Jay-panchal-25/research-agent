@@ -2,15 +2,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
     # ---- WhatsApp ----
-    meta_app_secret: str
-    wa_verify_token: str
-    wa_access_token: str
-    wa_phone_number_id: str
+    meta_app_secret: str = ""
+    wa_verify_token: str = ""
+    wa_access_token: str = ""
+    wa_phone_number_id: str = ""
     wa_api_version: str = "v21.0"
     allowed_numbers: str = ""
+
+    # ---- Web / CORS ----
+    cors_origins: str = "*"
 
     # ---- Infra ----
     redis_url: str = "redis://127.0.0.1:6379"

@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import AsyncIterator
 
 import litellm
 from pydantic import BaseModel, ValidationError
@@ -73,10 +74,20 @@ async def complete(
     Returns:
         Generated response content string.
     """
-    fallback_defaults = ["groq/llama-3.3-70b-versatile", "groq/llama-3.1-8b-instant"] if settings.groq_api_key else []
-    models = list(dict.fromkeys([_roles()[role], settings.model_fallback] + fallback_defaults))
+    models = list(
+        dict.fromkeys(
+            [
+                _roles()[role],
+                settings.model_fallback,
+                settings.model_fast,
+                settings.model_main,
+                settings.model_strong,
+            ]
+        )
+    )
     last_error: Exception | None = None
     for model in models:
+        response_format_override: dict | None | str = "auto"
         for attempt in range(settings.llm_retries):
             kwargs = dict(
                 model=model,
@@ -87,11 +98,15 @@ async def complete(
             )
             if model.startswith("groq/"):
                 kwargs["api_key"] = settings.groq_api_key
-            if json_schema is not None:
+            if response_format_override == "none":
+                pass
+            elif isinstance(response_format_override, dict):
+                kwargs["response_format"] = response_format_override
+            elif json_schema is not None:
                 # Groq's gpt-oss models have browser_search built into their chat template,
                 # which requires json_schema (Structured Outputs) mode.
                 # Other models (e.g. Qwen, Llama) fail with json_schema due to Groq grammar bugs,
-                # but work reliably with json_object mode.
+                # and some models fail json_object if they emit <think> tags.
                 if "gpt-oss" in model.lower():
                     kwargs["response_format"] = {
                         "type": "json_schema",
@@ -114,17 +129,22 @@ async def complete(
                 last_error = error
                 wait = _retry_after(str(error)) or 2 ** (attempt + 1)
                 log.warning("Rate limited on %s (wait %.1fs)", model, wait)
-                if wait > 45 or attempt == settings.llm_retries - 1:
-                    break  # try the fallback model if wait is too long or retries exhausted
+                if wait > 45:
+                    break  # try the fallback model if wait is too long
                 await asyncio.sleep(wait + 0.5)
+                if attempt == settings.llm_retries - 1:
+                    break
             except Exception as error:  # noqa: BLE001
                 last_error = error
                 log.warning("LLM error on %s: %s", model, str(error)[:200])
                 if _is_json_validation_error(error):
-                    # json_validate_failed is a model generation failure, not an invalid API key
+                    # json_validate_failed is a model generation failure; relax response_format on retry
                     if kwargs.get("response_format", {}).get("type") == "json_schema":
                         log.info("Retrying with json_object mode for %s", model)
-                        kwargs["response_format"] = {"type": "json_object"}
+                        response_format_override = {"type": "json_object"}
+                    else:
+                        log.info("Retrying without response_format constraint for %s", model)
+                        response_format_override = "none"
                     await asyncio.sleep(1)
                     continue
                 if _NO_RETRY and isinstance(error, _NO_RETRY):
@@ -174,3 +194,71 @@ async def complete_json(
         except (ValueError, ValidationError, json.JSONDecodeError) as error:
             error_message = str(error)[:150]
     raise LLMError(f"Invalid JSON from model: {error_message}")
+
+
+async def stream(
+    role: str,
+    system: str,
+    user: str,
+    *,
+    max_tokens: int = 1200,
+    temperature: float = 0.2,
+    job_id: str | None = None,
+) -> AsyncIterator[str]:
+    """Stream chat completion text deltas with retries and model fallback."""
+    models = list(
+        dict.fromkeys(
+            [
+                _roles()[role],
+                settings.model_fallback,
+                settings.model_fast,
+                settings.model_main,
+                settings.model_strong,
+            ]
+        )
+    )
+    last_error: Exception | None = None
+
+    for model in models:
+        for attempt in range(settings.llm_retries):
+            kwargs = dict(
+                model=model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+                temperature=temperature,
+                max_tokens=max_tokens,
+                timeout=90,
+                stream=True,
+            )
+            if model.startswith("groq/"):
+                kwargs["api_key"] = settings.groq_api_key
+            try:
+                async with _semaphore:
+                    response = await litellm.acompletion(**kwargs)
+                    if job_id:
+                        get_budget(job_id).llm_calls += 1
+                    async for chunk in response:
+                        choices = getattr(chunk, "choices", None) or []
+                        if not choices:
+                            continue
+                        delta = getattr(choices[0], "delta", None)
+                        content = getattr(delta, "content", None) if delta is not None else None
+                        if content:
+                            yield content
+                    return
+            except litellm.RateLimitError as error:
+                last_error = error
+                wait = _retry_after(str(error)) or 2 ** (attempt + 1)
+                log.warning("Rate limited on %s during stream (wait %.1fs)", model, wait)
+                if wait > 45:
+                    break
+                await asyncio.sleep(wait + 0.5)
+                if attempt == settings.llm_retries - 1:
+                    break
+            except Exception as error:  # noqa: BLE001
+                last_error = error
+                log.warning("LLM stream error on %s: %s", model, str(error)[:200])
+                if _NO_RETRY and isinstance(error, _NO_RETRY):
+                    break
+                await asyncio.sleep(2**attempt)
+
+    raise LLMError(f"All models failed during stream: {str(last_error)[:200]}")
