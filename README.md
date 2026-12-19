@@ -47,22 +47,20 @@ research-agent/
 │   │   ├── doctor.py             # Preflight health check
 │   │   ├── send_test_message.py  # Signed WhatsApp webhook simulator
 │   │   └── test_pipeline.py      # Local pipeline dry-run
-│   ├── Dockerfile                # Backend container image
 │   └── requirements.txt          # Python dependencies
 ├── frontend/
 │   ├── src/
 │   │   ├── components/           # Sidebar, MessageItem, ResearchProgress
-│   │   ├── api.js                # Backend REST API client
+│   │   ├── api.js                # Backend REST & SSE API client
 │   │   ├── App.jsx               # Main Claude-themed chat interface
 │   │   ├── index.css             # Tailwind + prose styling
 │   │   └── main.jsx              # React entry point
-│   ├── Dockerfile                # Multi-stage Vite build + Nginx proxy
-│   ├── nginx.conf                # Nginx reverse proxy for /api, /health, /webhook
 │   ├── package.json              # Frontend dependencies
 │   ├── tailwind.config.js        # Claude color palette & typography
 │   └── vite.config.js            # Vite dev server proxy
 ├── .env.example                  # Environment variable template
-└── docker-compose.yml            # Redis, MongoDB, Qdrant, Backend & Frontend
+├── Dockerfile                    # Unified multi-stage image (Frontend + Backend)
+└── docker-compose.yml            # Redis, MongoDB, Qdrant & unified App service
 ```
 
 ---
@@ -105,12 +103,11 @@ Open `http://localhost:5173` in your browser.
 
 ## 🐳 Docker Compose (Full Stack)
 
-Build and start Redis, MongoDB, Qdrant, Backend, and Frontend together:
+Build and start Redis, MongoDB, Qdrant, and the unified App (Frontend + Backend) together:
 ```powershell
 docker compose up --build -d
 ```
-- **Web UI:** `http://localhost:3000`
-- **Backend API:** `http://localhost:8000`
+- **Web UI & Backend API:** `http://localhost:8000`
 
 ---
 

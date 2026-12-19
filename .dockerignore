@@ -1,0 +1,13 @@
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.env
+*.pdf
+backend/eval/results/
